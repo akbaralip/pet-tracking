@@ -13,6 +13,7 @@ urlpatterns = [
     
     # API Endpoints
     path('api/v1/auth/', include('apps.accounts.urls', namespace='accounts')),
+    path('api/v1/pets/', include('apps.pets.urls', namespace='pets')),
 
     # API Documentation (OpenAPI / Swagger)
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),

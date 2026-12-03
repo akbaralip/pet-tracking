@@ -35,9 +35,9 @@ export const Navbar: React.FC = () => {
           <Link to="/dashboard" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5">
             Dashboard
           </Link>
-          <span className="text-slate-400 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer">
+          <Link to="/dashboard#my-pets" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5">
             <Heart className="w-4 h-4 text-rose-500" /> My Pets
-          </span>
+          </Link>
           <span className="text-slate-400 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer">
             <ShoppingBag className="w-4 h-4 text-emerald-500" /> Shop Products
           </span>

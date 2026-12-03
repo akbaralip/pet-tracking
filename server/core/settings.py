@@ -10,7 +10,7 @@ env = environ.Env(
     SECRET_KEY=(str, 'django-insecure-pet-tracking-phase1-super-secret-key-1029384756'),
     ALLOWED_HOSTS=(list, ['*']),
     CORS_ALLOWED_ORIGINS=(list, ['http://localhost:5173', 'http://127.0.0.1:5173']),
-    DATABASE_URL=(str, 'postgres://postgres:6530@localhost:5432/pet_tracking'),
+    DATABASE_URL=(str, 'postgres://postgres:pass@localhost:5432/pet_tracking'),
     REDIS_URL=(str, 'redis://localhost:6379/0'),
 )
 
@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     # Local apps
     'apps.common.apps.CommonConfig',
     'apps.accounts.apps.AccountsConfig',
+    'apps.pets.apps.PetsConfig',
 ]
 
 MIDDLEWARE = [

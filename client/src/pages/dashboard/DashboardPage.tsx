@@ -1,10 +1,30 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Heart, QrCode, ShieldCheck, ArrowUpRight, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
+import { petApi } from '../../api/petApi';
+import { MyPetsSection } from '../../components/pets/MyPetsSection';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuthStore();
+  const location = useLocation();
+
+  const {
+    data: pets = [],
+    isLoading: isPetsLoading,
+    isError: isPetsError,
+    refetch: refetchPets,
+  } = useQuery({
+    queryKey: ['pets'],
+    queryFn: petApi.getPets,
+  });
+
+  useEffect(() => {
+    if (location.hash === '#my-pets') {
+      document.getElementById('my-pets')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [location.hash]);
 
   return (
     <div className="space-y-8">
@@ -14,13 +34,13 @@ export const DashboardPage: React.FC = () => {
         <div className="relative z-10 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-xs font-semibold mb-4 text-indigo-100">
             <Sparkles className="w-3.5 h-3.5" />
-            Phase 1 Foundation Live
+            Phase 2 Pet Management Live
           </div>
           <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
             Welcome back, {user?.first_name || 'Pet Parent'}!
           </h1>
           <p className="mt-2 text-indigo-100 text-sm sm:text-base leading-relaxed">
-            Your PetTrace account is active. Manage your profile, secure your pets with smart QR tags, and track emergency alerts in real-time.
+            Your PetTrace account is active. Manage your pet profiles, medical alerts, and emergency veterinary contacts from your dashboard.
           </p>
         </div>
       </div>
@@ -28,21 +48,28 @@ export const DashboardPage: React.FC = () => {
       {/* Quick Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Card 1: Pets Registered */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+        <a
+          href="#my-pets"
+          className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow block"
+        >
           <div className="flex items-center justify-between mb-4">
             <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
               <Heart className="w-6 h-6" />
             </div>
-            <span className="text-xs font-bold px-2 py-1 bg-amber-50 text-amber-700 rounded-md border border-amber-100">
-              Coming in Phase 2
+            <span className="text-xs font-bold px-2 py-1 bg-indigo-50 text-indigo-700 rounded-md border border-indigo-100">
+              Active Profiles
             </span>
           </div>
           <h3 className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Registered Pets</h3>
-          <p className="text-2xl font-bold text-slate-900 mt-1">0 Pets</p>
-          <p className="text-xs text-slate-400 mt-3 flex items-center gap-1">
-            Register your first pet profile in Phase 2
+          <p className="text-2xl font-bold text-slate-900 mt-1">
+            {isPetsLoading ? '...' : `${pets.length} ${pets.length === 1 ? 'Pet' : 'Pets'}`}
           </p>
-        </div>
+          <p className="text-xs text-slate-400 mt-3 flex items-center gap-1">
+            {pets.length > 0
+              ? 'View and manage your pet profiles below'
+              : 'Add your first pet profile below'}
+          </p>
+        </a>
 
         {/* Card 2: Active QR Tags */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
@@ -78,6 +105,16 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {/* My Pets Section */}
+      <MyPetsSection
+        pets={pets}
+        isLoading={isPetsLoading}
+        isError={isPetsError}
+        onRetry={() => {
+          void refetchPets();
+        }}
+      />
 
       {/* Account Info Box */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6">
