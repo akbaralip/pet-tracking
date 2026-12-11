@@ -1,5 +1,11 @@
 import { apiClient } from './axios';
-import type { Pet, PetFormPayload, PetPhoto } from '../types/pet';
+import type {
+  PaginatedPetsResponse,
+  Pet,
+  PetFormPayload,
+  PetPhoto,
+  PetQueryParams,
+} from '../types/pet';
 
 const buildPetFormData = (payload: PetFormPayload): FormData => {
   const formData = new FormData();
@@ -42,8 +48,19 @@ const buildPetFormData = (payload: PetFormPayload): FormData => {
 };
 
 export const petApi = {
-  getPets: async (): Promise<Pet[]> => {
-    const response = await apiClient.get<Pet[]>('/api/v1/pets/');
+  getPets: async (params?: PetQueryParams): Promise<PaginatedPetsResponse> => {
+    const queryParams: Record<string, string | number> = {};
+    if (params?.page) queryParams.page = params.page;
+    if (params?.page_size) queryParams.page_size = params.page_size;
+    if (params?.search?.trim()) queryParams.search = params.search.trim();
+    if (params?.species) queryParams.species = params.species;
+    if (params?.gender) queryParams.gender = params.gender;
+    if (params?.size_category) queryParams.size_category = params.size_category;
+    if (params?.breed?.trim()) queryParams.breed = params.breed.trim();
+
+    const response = await apiClient.get<PaginatedPetsResponse>('/api/v1/pets/', {
+      params: queryParams,
+    });
     return response.data;
   },
 

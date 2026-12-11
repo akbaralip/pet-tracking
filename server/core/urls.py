@@ -14,6 +14,9 @@ urlpatterns = [
     # API Endpoints
     path('api/v1/auth/', include('apps.accounts.urls', namespace='accounts')),
     path('api/v1/pets/', include('apps.pets.urls', namespace='pets')),
+    path('api/v1/qr/', include('apps.qrcodes.urls', namespace='qrcodes')),
+    path('api/v1/shop/', include('apps.shop.urls', namespace='shop')),
+    path('api/v1/cart/', include('apps.orders.urls', namespace='orders')),
 
     # API Documentation (OpenAPI / Swagger)
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),

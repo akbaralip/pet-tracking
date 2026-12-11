@@ -134,7 +134,8 @@ class PetManagementAPITests(APITestCase):
 
         list_res = self.client.get(self.list_url)
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_res.data), 2)
+        self.assertEqual(list_res.data['count'], 2)
+        self.assertEqual(len(list_res.data['results']), 2)
 
     def test_owner_isolation_across_crud_and_photos(self):
         pet1 = Pet.objects.create(owner=self.owner1, name='Luna', species=Pet.Species.CAT)
@@ -146,8 +147,9 @@ class PetManagementAPITests(APITestCase):
         # List only returns owner1's pet
         list_res = self.client.get(self.list_url)
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_res.data), 1)
-        self.assertEqual(list_res.data[0]['id'], str(pet1.id))
+        self.assertEqual(list_res.data['count'], 1)
+        self.assertEqual(len(list_res.data['results']), 1)
+        self.assertEqual(list_res.data['results'][0]['id'], str(pet1.id))
 
         # Cannot retrieve, update, or delete owner2's pet
         self.assertEqual(self.client.get(self._detail_url(pet2.id)).status_code, status.HTTP_404_NOT_FOUND)
@@ -320,3 +322,131 @@ class PetManagementAPITests(APITestCase):
         )
         self.assertEqual(res_size.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('5 MB', str(res_size.data['profile_photo'][0]))
+
+    def test_search_and_filter_pets_with_owner_isolation(self):
+        Pet.objects.create(
+            owner=self.owner1,
+            name='Bella',
+            species=Pet.Species.DOG,
+            breed='Golden Retriever',
+            gender=Pet.Gender.FEMALE,
+            size_category=Pet.SizeCategory.L,
+        )
+        Pet.objects.create(
+            owner=self.owner1,
+            name='Bellamy',
+            species=Pet.Species.CAT,
+            breed='Siamese',
+            gender=Pet.Gender.MALE,
+            size_category=Pet.SizeCategory.S,
+        )
+        Pet.objects.create(
+            owner=self.owner1,
+            name='Max',
+            species=Pet.Species.DOG,
+            breed='Labrador Retriever',
+            gender=Pet.Gender.MALE,
+            size_category=Pet.SizeCategory.L,
+        )
+        # Other owner's pet with matching name/species must never appear
+        Pet.objects.create(
+            owner=self.owner2,
+            name='Bella Shadow',
+            species=Pet.Species.DOG,
+            breed='Golden Retriever',
+            gender=Pet.Gender.FEMALE,
+            size_category=Pet.SizeCategory.L,
+        )
+
+        self.client.force_authenticate(user=self.owner1)
+
+        # Case-insensitive name search
+        search_res = self.client.get(self.list_url, {'search': 'bella'})
+        self.assertEqual(search_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(search_res.data['count'], 2)
+        names = {item['name'] for item in search_res.data['results']}
+        self.assertEqual(names, {'Bella', 'Bellamy'})
+
+        # Filter by species
+        species_res = self.client.get(self.list_url, {'species': 'DOG'})
+        self.assertEqual(species_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(species_res.data['count'], 2)
+
+        # Filter by gender and breed
+        combo_res = self.client.get(
+            self.list_url,
+            {'species': 'DOG', 'gender': 'MALE', 'breed': 'retriever', 'size_category': 'L'},
+        )
+        self.assertEqual(combo_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(combo_res.data['count'], 1)
+        self.assertEqual(combo_res.data['results'][0]['name'], 'Max')
+
+        # Combined search + filter
+        search_filter_res = self.client.get(self.list_url, {'search': 'BELLA', 'species': 'CAT'})
+        self.assertEqual(search_filter_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(search_filter_res.data['count'], 1)
+        self.assertEqual(search_filter_res.data['results'][0]['name'], 'Bellamy')
+
+        # No matches returns empty paginated response
+        empty_res = self.client.get(self.list_url, {'search': 'NonExistentPet'})
+        self.assertEqual(empty_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(empty_res.data['count'], 0)
+        self.assertEqual(empty_res.data['results'], [])
+
+        # Invalid choice filter returns empty results
+        invalid_res = self.client.get(self.list_url, {'species': 'DRAGON'})
+        self.assertEqual(invalid_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(invalid_res.data['count'], 0)
+
+    def test_pagination_across_pages_and_mutations(self):
+        self.client.force_authenticate(user=self.owner1)
+
+        created_pets = []
+        for idx in range(8):
+            created_pets.append(
+                Pet.objects.create(
+                    owner=self.owner1,
+                    name=f'Pet {idx + 1}',
+                    species=Pet.Species.DOG,
+                )
+            )
+
+        # Default page size is 6 -> page 1 has 6, page 2 has 2
+        page1 = self.client.get(self.list_url)
+        self.assertEqual(page1.status_code, status.HTTP_200_OK)
+        self.assertEqual(page1.data['count'], 8)
+        self.assertEqual(page1.data['total_pages'], 2)
+        self.assertEqual(page1.data['current_page'], 1)
+        self.assertIsNotNone(page1.data['next'])
+        self.assertIsNone(page1.data['previous'])
+        self.assertEqual(len(page1.data['results']), 6)
+
+        page2 = self.client.get(self.list_url, {'page': 2})
+        self.assertEqual(page2.status_code, status.HTTP_200_OK)
+        self.assertEqual(page2.data['current_page'], 2)
+        self.assertIsNone(page2.data['next'])
+        self.assertIsNotNone(page2.data['previous'])
+        self.assertEqual(len(page2.data['results']), 2)
+
+        # Custom page_size=1 (used by dashboard summary)
+        summary = self.client.get(self.list_url, {'page': 1, 'page_size': 1})
+        self.assertEqual(summary.status_code, status.HTTP_200_OK)
+        self.assertEqual(summary.data['count'], 8)
+        self.assertEqual(len(summary.data['results']), 1)
+
+        # Adding a pet updates total count
+        create_res = self.client.post(self.list_url, {'name': 'Newest Pet'}, format='json')
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        after_add = self.client.get(self.list_url)
+        self.assertEqual(after_add.data['count'], 9)
+        self.assertEqual(after_add.data['results'][0]['name'], 'Newest Pet')
+
+        # Deleting a pet updates count and page count
+        for pet in created_pets[:3]:
+            del_res = self.client.delete(self._detail_url(pet.id))
+            self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+        after_delete = self.client.get(self.list_url)
+        self.assertEqual(after_delete.data['count'], 6)
+        self.assertEqual(after_delete.data['total_pages'], 1)
+        self.assertIsNone(after_delete.data['next'])

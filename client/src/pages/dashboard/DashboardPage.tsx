@@ -1,30 +1,22 @@
-import React, { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Heart, QrCode, ShieldCheck, ArrowUpRight, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
 import { petApi } from '../../api/petApi';
-import { MyPetsSection } from '../../components/pets/MyPetsSection';
 
 export const DashboardPage: React.FC = () => {
   const { user } = useAuthStore();
-  const location = useLocation();
 
   const {
-    data: pets = [],
+    data: petsSummary,
     isLoading: isPetsLoading,
-    isError: isPetsError,
-    refetch: refetchPets,
   } = useQuery({
-    queryKey: ['pets'],
-    queryFn: petApi.getPets,
+    queryKey: ['pets', 'summary'],
+    queryFn: () => petApi.getPets({ page: 1, page_size: 1 }),
   });
 
-  useEffect(() => {
-    if (location.hash === '#my-pets') {
-      document.getElementById('my-pets')?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [location.hash]);
+  const petCount = petsSummary?.count ?? 0;
 
   return (
     <div className="space-y-8">
@@ -48,9 +40,9 @@ export const DashboardPage: React.FC = () => {
       {/* Quick Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Card 1: Pets Registered */}
-        <a
-          href="#my-pets"
-          className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow block"
+        <Link
+          to="/pets"
+          className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow block group"
         >
           <div className="flex items-center justify-between mb-4">
             <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
@@ -62,14 +54,15 @@ export const DashboardPage: React.FC = () => {
           </div>
           <h3 className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Registered Pets</h3>
           <p className="text-2xl font-bold text-slate-900 mt-1">
-            {isPetsLoading ? '...' : `${pets.length} ${pets.length === 1 ? 'Pet' : 'Pets'}`}
+            {isPetsLoading ? '...' : `${petCount} ${petCount === 1 ? 'Pet' : 'Pets'}`}
           </p>
-          <p className="text-xs text-slate-400 mt-3 flex items-center gap-1">
-            {pets.length > 0
-              ? 'View and manage your pet profiles below'
-              : 'Add your first pet profile below'}
+          <p className="text-xs text-indigo-600 group-hover:text-indigo-700 font-medium mt-3 flex items-center gap-1">
+            {petCount > 0
+              ? 'View and manage your pet profiles'
+              : 'Add your first pet profile'}
+            <ArrowUpRight className="w-3.5 h-3.5" />
           </p>
-        </a>
+        </Link>
 
         {/* Card 2: Active QR Tags */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
@@ -105,16 +98,6 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
       </div>
-
-      {/* My Pets Section */}
-      <MyPetsSection
-        pets={pets}
-        isLoading={isPetsLoading}
-        isError={isPetsError}
-        onRetry={() => {
-          void refetchPets();
-        }}
-      />
 
       {/* Account Info Box */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-6">

@@ -6,8 +6,13 @@ import { ProtectedRoute, GuestRoute } from './components/common/ProtectedRoute';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
+import { MyPetsPage } from './pages/pets/MyPetsPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
+import { ShopPage } from './pages/shop/ShopPage';
+import { ProductCustomizerPage } from './pages/shop/ProductCustomizerPage';
+import { CartPage } from './pages/shop/CartPage';
 import { useAuthStore } from './stores/authStore';
+import { useCartStore } from './stores/cartStore';
 import { authApi } from './api/authApi';
 
 const queryClient = new QueryClient({
@@ -22,12 +27,13 @@ const queryClient = new QueryClient({
 export const App: React.FC = () => {
   const { isAuthenticated, updateUser } = useAuthStore();
 
-  // Validate session and sync user profile on startup if token exists
+  // Validate session, sync user profile, and restore cart on startup/login
   useEffect(() => {
     if (isAuthenticated) {
       authApi.getMe().then(updateUser).catch(() => {
         // Handled silently by axios interceptor
       });
+      void useCartStore.getState().fetchCart();
     }
   }, [isAuthenticated, updateUser]);
 
@@ -45,6 +51,11 @@ export const App: React.FC = () => {
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/pets" element={<MyPetsPage />} />
+              <Route path="/my-pets" element={<Navigate to="/pets" replace />} />
+              <Route path="/shop" element={<ShopPage />} />
+              <Route path="/shop/:slug" element={<ProductCustomizerPage />} />
+              <Route path="/cart" element={<CartPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
           </Route>
