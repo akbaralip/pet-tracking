@@ -62,6 +62,26 @@ export interface PetFormPayload {
   uploaded_gallery_photos?: File[];
 }
 
+export interface PetQueryParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  species?: PetSpecies | '';
+  gender?: PetGender | '';
+  size_category?: PetSizeCategory | '';
+  breed?: string;
+}
+
+export interface PaginatedPetsResponse {
+  count: number;
+  total_pages: number;
+  current_page: number;
+  page_size: number;
+  next: string | null;
+  previous: string | null;
+  results: Pet[];
+}
+
 export const SPECIES_OPTIONS: Array<{ value: PetSpecies; label: string }> = [
   { value: 'DOG', label: 'Dog' },
   { value: 'CAT', label: 'Cat' },

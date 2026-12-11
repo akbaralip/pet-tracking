@@ -1,11 +1,14 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Shield, LogOut, QrCode, Heart, ShoppingBag } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Shield, LogOut, QrCode, Heart, ShoppingBag, ShoppingCart } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
+import { useCartStore } from '../../stores/cartStore';
 import { authApi } from '../../api/authApi';
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout, refreshToken } = useAuthStore();
+  const totalCartItems = useCartStore((state) => state.totalItems);
+  const resetLocalCart = useCartStore((state) => state.resetLocalCart);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -14,10 +17,16 @@ export const Navbar: React.FC = () => {
     } catch {
       // Ignored - proceed with client logout
     } finally {
+      resetLocalCart();
       logout();
       navigate('/login');
     }
   };
+
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `hover:text-indigo-600 transition-colors flex items-center gap-1.5 ${
+      isActive ? 'text-indigo-600 font-semibold' : 'text-slate-600'
+    }`;
 
   return (
     <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200">
@@ -32,24 +41,43 @@ export const Navbar: React.FC = () => {
 
         {/* Navigation Links */}
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
-          <Link to="/dashboard" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5">
+          <NavLink to="/dashboard" className={navLinkClass}>
             Dashboard
-          </Link>
-          <Link to="/dashboard#my-pets" className="hover:text-indigo-600 transition-colors flex items-center gap-1.5">
+          </NavLink>
+          <NavLink to="/pets" className={navLinkClass}>
             <Heart className="w-4 h-4 text-rose-500" /> My Pets
-          </Link>
-          <span className="text-slate-400 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer">
+          </NavLink>
+          <NavLink to="/shop" className={navLinkClass}>
             <ShoppingBag className="w-4 h-4 text-emerald-500" /> Shop Products
-          </span>
+          </NavLink>
           <span className="text-slate-400 hover:text-indigo-600 transition-colors flex items-center gap-1.5 cursor-pointer">
             <QrCode className="w-4 h-4 text-amber-500" /> Activate Tag
           </span>
         </nav>
 
-        {/* User Auth Actions */}
-        <div className="flex items-center gap-4">
+        {/* User Auth & Cart Actions */}
+        <div className="flex items-center gap-3">
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
+              <NavLink
+                to="/cart"
+                aria-label="Shopping Cart"
+                className={({ isActive }) =>
+                  `relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
+                      : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`
+                }
+              >
+                <ShoppingCart className="w-4 h-4 text-indigo-600" />
+                <span className="hidden sm:inline">Cart</span>
+                {totalCartItems > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold leading-none">
+                    {totalCartItems}
+                  </span>
+                )}
+              </NavLink>
               <Link
                 to="/profile"
                 className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors text-sm"
@@ -90,6 +118,51 @@ export const Navbar: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Mobile Navigation */}
+      {isAuthenticated && user && (
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden border-t border-slate-100 px-4 py-2 flex items-center gap-4 text-xs font-medium bg-white/95"
+        >
+          <NavLink
+            to="/dashboard"
+            className={({ isActive }) =>
+              `px-3 py-1.5 rounded-lg transition-colors ${
+                isActive
+                  ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`
+            }
+          >
+            Dashboard
+          </NavLink>
+          <NavLink
+            to="/pets"
+            className={({ isActive }) =>
+              `px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                isActive
+                  ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`
+            }
+          >
+            <Heart className="w-3.5 h-3.5 text-rose-500" /> My Pets
+          </NavLink>
+          <NavLink
+            to="/shop"
+            className={({ isActive }) =>
+              `px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                isActive
+                  ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`
+            }
+          >
+            <ShoppingBag className="w-3.5 h-3.5 text-emerald-500" /> Shop Products
+          </NavLink>
+        </nav>
+      )}
     </header>
   );
 };

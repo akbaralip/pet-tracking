@@ -1,6 +1,8 @@
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, parsers, permissions, status, viewsets
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from .models import Pet, PetPhoto
@@ -12,6 +14,40 @@ from .serializers import (
 )
 
 
+class PetPagination(PageNumberPagination):
+    """Server-side pagination for the authenticated owner's pet list."""
+
+    page_size = 6
+    page_size_query_param = 'page_size'
+    max_page_size = 50
+
+    def get_paginated_response(self, data):
+        return Response({
+            'count': self.page.paginator.count,
+            'total_pages': self.page.paginator.num_pages,
+            'current_page': self.page.number,
+            'page_size': self.get_page_size(self.request),
+            'next': self.get_next_link(),
+            'previous': self.get_previous_link(),
+            'results': data,
+        })
+
+    def get_paginated_response_schema(self, schema):
+        return {
+            'type': 'object',
+            'required': ['count', 'results'],
+            'properties': {
+                'count': {'type': 'integer', 'example': 12},
+                'total_pages': {'type': 'integer', 'example': 2},
+                'current_page': {'type': 'integer', 'example': 1},
+                'page_size': {'type': 'integer', 'example': 6},
+                'next': {'type': 'string', 'nullable': True, 'format': 'uri'},
+                'previous': {'type': 'string', 'nullable': True, 'format': 'uri'},
+                'results': schema,
+            },
+        }
+
+
 class PetViewSet(viewsets.ModelViewSet):
     """
     CRUD ViewSet for authenticated pet owners to manage their own pets.
@@ -20,19 +56,69 @@ class PetViewSet(viewsets.ModelViewSet):
     serializer_class = PetSerializer
     permission_classes = [permissions.IsAuthenticated, IsPetOwner]
     parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
+    pagination_class = PetPagination
 
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):
             return Pet.objects.none()
-        return (
+
+        queryset = (
             Pet.objects.filter(owner=self.request.user)
             .prefetch_related('gallery_photos')
         )
 
+        # Only apply list search/filters on collection list requests
+        if self.action != 'list':
+            return queryset
+
+        params = self.request.query_params
+
+        search = params.get('search', '').strip()
+        if search:
+            queryset = queryset.filter(name__icontains=search)
+
+        species = params.get('species', '').strip().upper()
+        if species:
+            if species in Pet.Species.values:
+                queryset = queryset.filter(species=species)
+            else:
+                return queryset.none()
+
+        gender = params.get('gender', '').strip().upper()
+        if gender:
+            if gender in Pet.Gender.values:
+                queryset = queryset.filter(gender=gender)
+            else:
+                return queryset.none()
+
+        size_category = params.get('size_category', '').strip().upper()
+        if size_category:
+            if size_category in Pet.SizeCategory.values:
+                queryset = queryset.filter(size_category=size_category)
+            else:
+                return queryset.none()
+
+        breed = params.get('breed', '').strip()
+        if breed:
+            queryset = queryset.filter(breed__icontains=breed)
+
+        return queryset
+
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
-    @extend_schema(summary='List all pets owned by the authenticated user')
+    @extend_schema(
+        summary='List all pets owned by the authenticated user',
+        parameters=[
+            OpenApiParameter('search', OpenApiTypes.STR, description='Case-insensitive search by pet name'),
+            OpenApiParameter('species', OpenApiTypes.STR, description='Filter by species (DOG, CAT, BIRD, RABBIT, OTHER)'),
+            OpenApiParameter('gender', OpenApiTypes.STR, description='Filter by gender (MALE, FEMALE, UNKNOWN)'),
+            OpenApiParameter('size_category', OpenApiTypes.STR, description='Filter by size category (XS, S, M, L, XL)'),
+            OpenApiParameter('breed', OpenApiTypes.STR, description='Case-insensitive filter by breed'),
+            OpenApiParameter('page', OpenApiTypes.INT, description='Page number'),
+            OpenApiParameter('page_size', OpenApiTypes.INT, description='Results per page (max 50)'),
+        ],
+    )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
 

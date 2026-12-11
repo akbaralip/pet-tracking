@@ -39,6 +39,9 @@ INSTALLED_APPS = [
     'apps.common.apps.CommonConfig',
     'apps.accounts.apps.AccountsConfig',
     'apps.pets.apps.PetsConfig',
+    'apps.qrcodes.apps.QRCodesConfig',
+    'apps.shop.apps.ShopConfig',
+    'apps.orders.apps.OrdersConfig',
 ]
 
 MIDDLEWARE = [
